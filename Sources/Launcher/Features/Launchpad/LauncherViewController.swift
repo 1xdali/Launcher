@@ -47,6 +47,14 @@ final class LauncherViewController: NSViewController, SearchBarViewDelegate, Pag
     private var edgeFlipTimer: Timer?
     private var edgeFlipDirection = 0
     private var liveClockTimer: Timer?
+    private let iconStyleQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "Launcher.iconStyle"
+        queue.maxConcurrentOperationCount = 1
+        return queue
+    }()
+    private var iconStyleRender: BlockOperation?
+    private var iconStylePrewarm: BlockOperation?
 
     override func loadView() {
         let root = InteractiveRootView()
@@ -122,10 +130,13 @@ final class LauncherViewController: NSViewController, SearchBarViewDelegate, Pag
         DispatchQueue.main.async { [weak self] in
             guard let self, self.view.window?.ignoresMouseEvents == false else { return }
             BadgeMonitor.shared.refreshNotificationBadges(); self.refreshVisibleClocks()
+            self.prewarmIconStyle()
         }
     }
 
     func prepareForHide() {
+        iconStylePrewarm?.cancel()
+        iconStylePrewarm = nil
         stopLiveUpdates(); cancelActiveDrag()
         pressedSearchTile?.setPressed(false); pressedSearchTile = nil
         clearSearch(silent: true)
@@ -169,13 +180,93 @@ final class LauncherViewController: NSViewController, SearchBarViewDelegate, Pag
     }
 
     func refreshVisibleAppearances() {
+        iconStyleRender?.cancel()
+        iconStyleRender = nil
+        iconStylePrewarm?.cancel()
+        iconStylePrewarm = nil
         refreshLocalizedText(); layoutAllViews()
         pageViews.forEach { $0.refreshAllAppearances() }
         searchGridView.refreshAllAppearances()
         if let fo = activeFolderOverlay, let fresh = LayoutStore.shared.folder(withId: fo.folder.id) {
             fo.reload(folder: fresh); fo.refreshAllAppearances()
         }
-        if view.window?.isVisible == true { startLiveUpdates() }
+        if view.window?.isVisible == true {
+            startLiveUpdates()
+            prewarmIconStyle()
+        }
+    }
+
+    private var visibleGrid: GridPageView? {
+        if isSearching { return searchGridView }
+        return pageViews.indices.contains(currentPage) ? pageViews[currentPage] : nil
+    }
+
+    func refreshIconStyle() {
+        let style = LayoutStore.shared.preferences.iconStyle
+        iconStyleControl.refresh(selectedStyle: style)
+        iconStyleRender?.cancel()
+        iconStyleRender = nil
+        iconStylePrewarm?.cancel()
+        iconStylePrewarm = nil
+
+        let visible = visibleGrid
+        var tileGroups: [[AppTileView]] = []
+        if let folder = activeFolderOverlay { tileGroups.append(folder.tiles) }
+        if let visible { tileGroups.append(visible.tiles) }
+        tileGroups += (pageViews + [searchGridView]).filter { $0 !== visible }.map(\.tiles)
+        let batches = tileGroups.map { tiles in
+            tiles.compactMap { tile in tile.iconStyleRequest(style).map { (tile, $0) } }
+        }.filter { !$0.isEmpty }
+        guard !batches.isEmpty else { return }
+
+        let operation = BlockOperation()
+        operation.qualityOfService = .userInitiated
+        operation.addExecutionBlock { [weak self, weak operation] in
+            guard let operation else { return }
+            for batch in batches {
+                var artwork: [AppTileView.IconArtwork] = []
+                artwork.reserveCapacity(batch.count)
+                for (_, request) in batch {
+                    guard !operation.isCancelled else { return }
+                    artwork.append(autoreleasepool { request.render() })
+                }
+                DispatchQueue.main.async { [weak self] in
+                    guard self?.iconStyleRender === operation else { return }
+                    CATransaction.begin()
+                    CATransaction.setDisableActions(true)
+                    for ((tile, request), icon) in zip(batch, artwork) where tile.window != nil {
+                        tile.applyPreparedIcon(icon, for: request)
+                    }
+                    CATransaction.commit()
+                }
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.iconStyleRender === operation else { return }
+                self.iconStyleRender = nil
+                self.prewarmIconStyle()
+            }
+        }
+        iconStyleRender = operation
+        iconStyleQueue.addOperation(operation)
+    }
+
+    private func prewarmIconStyle() {
+        guard iconStyleRender == nil, let window = view.window, window.isVisible, !window.ignoresMouseEvents else { return }
+        iconStylePrewarm?.cancel()
+        let style: IconStyle = LayoutStore.shared.preferences.iconStyle == .standard ? .clear : .standard
+        let requests = visibleGrid?.tiles.compactMap { $0.iconStyleRequest(style) } ?? []
+        guard !requests.isEmpty else { return }
+        let operation = BlockOperation()
+        operation.qualityOfService = .utility
+        operation.addExecutionBlock { [weak operation] in
+            guard let operation else { return }
+            for request in requests {
+                guard !operation.isCancelled else { return }
+                autoreleasepool { _ = request.render() }
+            }
+        }
+        iconStylePrewarm = operation
+        iconStyleQueue.addOperation(operation)
     }
 
     private func refreshLocalizedText() {
@@ -204,12 +295,14 @@ final class LauncherViewController: NSViewController, SearchBarViewDelegate, Pag
     }
 
     private func goToPage(_ index: Int, animated: Bool = true, velocity: CGFloat = 0, from position: CGFloat? = nil) {
+        let oldPage = currentPage
         currentPage = max(0, min(index, pageViews.count - 1))
         pageControl.setCurrentPage(currentPage); selectedIndex = nil; updateKeyboardSelectionVisual()
         if pageViews.indices.contains(currentPage) {
             pageViews[currentPage].layoutSubtreeIfNeeded(); pageViews[currentPage].refreshLiveClocks()
         }
         pageMotion.move(to: -CGFloat(currentPage) * viewportView.bounds.width, animated: animated, velocity: velocity, from: position)
+        if currentPage != oldPage { prewarmIconStyle() }
     }
 
     func handleScrollWheel(_ event: NSEvent) -> Bool {

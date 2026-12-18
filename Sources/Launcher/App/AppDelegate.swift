@@ -130,10 +130,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if isLauncherVisible, prev?.customWallpaperFilename != prefs.customWallpaperFilename { launcherWindow.refreshBackground() }
         if prev?.showDock != prefs.showDock || prev?.language != prefs.language || prev?.showLiveIcons != prefs.showLiveIcons
-            || prev?.showAppNames != prefs.showAppNames || prev?.iconStyle != prefs.iconStyle
+            || prev?.showAppNames != prefs.showAppNames
             || prev?.showRunningIndicator != prefs.showRunningIndicator || prev?.showNotificationBadges != prefs.showNotificationBadges
             || prev?.gridColumns != prefs.gridColumns || prev?.gridRows != prefs.gridRows {
             if isLauncherVisible { viewController.refreshVisibleAppearances() } else { launcherAppearanceNeedsRefresh = true }
+        } else if prev?.iconStyle != prefs.iconStyle {
+            viewController.refreshIconStyle()
         }
     }
 

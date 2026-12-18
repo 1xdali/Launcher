@@ -34,7 +34,7 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
     private let pagesTrack = NSView()
     private var dotButtons: [NSButton] = []
     private var pressedDot: NSButton?
-    private var tiles: [AppTileView] = []
+    private(set) var tiles: [AppTileView] = []
 
     private let columns = 3, rows = 3
     private var itemsPerPage: Int { columns * rows }

@@ -3,6 +3,12 @@ import QuartzCore
 import UniformTypeIdentifiers
 
 final class SettingsWindowController: NSWindowController {
+    private struct CardArtwork: Equatable {
+        let sample: AppItem?
+        let scale: CGFloat
+        let darkDock: Bool
+    }
+
     private let backdropEffect = NSVisualEffectView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let scaleTagLabel = NSTextField(labelWithString: "")
@@ -13,8 +19,8 @@ final class SettingsWindowController: NSWindowController {
     private let titleBlock = SettingsTitleBlockView()
 
     private var displayedLanguage: AppLanguage?
-    private var hasRenderedStyleCards = false
-    private var lastDockCardDarkVariant: Bool?
+    private var requestedCardArtwork: CardArtwork?
+    private let cardRenderQueue = DispatchQueue(label: "Launcher.settingsCards", qos: .userInitiated)
     private var hasCheckedSystemGesture = false
 
     private let gridColumnsStepper = SettingsBlueprintStepper()
@@ -61,7 +67,6 @@ final class SettingsWindowController: NSWindowController {
         win.center()
         updateLocalizedChrome(language: LayoutStore.shared.preferences.language)
         rebuildBlueprintSheet()
-        syncFromStore()
         NotificationCenter.default.addObserver(self, selector: #selector(globalPinchListeningChanged), name: HotKeyManager.globalPinchListeningDidChange, object: HotKeyManager.shared)
     }
 
@@ -137,7 +142,7 @@ final class SettingsWindowController: NSWindowController {
     private func rebuildBlueprintSheet() {
         sheetContainer.subviews.forEach { $0.removeFromSuperview() }
         displayToggles.removeAll(); dockIconButtons.removeAll(); iconStyleButtons.removeAll()
-        hasRenderedStyleCards = false; lastDockCardDarkVariant = nil
+        requestedCardArtwork = nil
         layoutShell(); sheetContainer.addSubview(previewFrame)
         buildBlueprintSections()
         window?.recalculateKeyViewLoop()
@@ -324,26 +329,48 @@ final class SettingsWindowController: NSWindowController {
         if let i = CloseWhenInactive.allCases.firstIndex(of: prefs.closeWhenInactive) { closeInactivePicker.selectedIndex = i }
         showAppIconSegmented.selectedIndex = prefs.keepInDock ? (prefs.hideMenuBarIcon ? 1 : 0) : 2
 
-        let needDock = lastDockCardDarkVariant != prefs.alwaysUseDarkDockVariant
-        if needDock { lastDockCardDarkVariant = prefs.alwaysUseDarkDockVariant }
         for (style, btn) in dockIconButtons {
-            let img = needDock ? IconRenderer.shared.renderDockIcon(style: style, darkVariant: prefs.alwaysUseDarkDockVariant, size: 128) : nil
-            btn.update(selected: style == prefs.dockIconStyle, image: img, updateImage: needDock)
+            btn.update(selected: style == prefs.dockIconStyle, updateImage: false)
         }
-        let needStyles = !hasRenderedStyleCards
-        if needStyles { hasRenderedStyleCards = true }
-        let sample = needStyles ? (LayoutStore.shared.allInstalledApps.first { $0.bundleIdentifier == "com.apple.weather" }
-            ?? LayoutStore.shared.allInstalledApps.first { $0.bundleIdentifier == "com.apple.Safari" }
-            ?? LayoutStore.shared.allInstalledApps.first) : nil
         for (style, btn) in iconStyleButtons {
-            let img = sample.map { IconRenderer.shared.icon(for: $0, style: style, liveEnabled: false, pointSize: 38, scale: window?.backingScaleFactor ?? 2) }
-            btn.update(selected: style == prefs.iconStyle, image: img, updateImage: needStyles)
+            btn.update(selected: style == prefs.iconStyle, updateImage: false)
         }
         for (kp, toggle) in displayToggles { toggle.isOn = prefs[keyPath: kp] }
         titleBlock.appCount = LayoutStore.shared.allInstalledApps.count
         titleBlock.pageCount = LayoutStore.shared.layout.pages.count
         updateWallpaperControls()
         livePreviewView.refreshPreview()
+        renderCardArtwork(darkDock: prefs.alwaysUseDarkDockVariant)
+    }
+
+    private func renderCardArtwork(darkDock: Bool) {
+        let apps = LayoutStore.shared.allInstalledApps
+        let sample = apps.first { $0.bundleIdentifier == "com.apple.weather" }
+            ?? apps.first { $0.bundleIdentifier == "com.apple.Safari" }
+            ?? apps.first
+        let request = CardArtwork(sample: sample, scale: window?.backingScaleFactor ?? 2, darkDock: darkDock)
+        guard request != requestedCardArtwork else { return }
+        requestedCardArtwork = request
+        cardRenderQueue.async { [weak self] in
+            let renderer = IconRenderer.shared
+            let styles = IconStyle.allCases.map { style in
+                (style, request.sample.map { renderer.icon(for: $0, style: style, liveEnabled: false,
+                                                           pointSize: 38, scale: request.scale) })
+            }
+            let docks = DockIconStyle.allCases.map { style in
+                (style, renderer.renderDockIcon(style: style, darkVariant: request.darkDock, size: 48))
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.requestedCardArtwork == request else { return }
+                let prefs = LayoutStore.shared.preferences
+                for (style, image) in styles {
+                    self.iconStyleButtons[style]?.update(selected: style == prefs.iconStyle, image: image)
+                }
+                for (style, image) in docks {
+                    self.dockIconButtons[style]?.update(selected: style == prefs.dockIconStyle, image: image)
+                }
+            }
+        }
     }
 
     // MARK: - Actions

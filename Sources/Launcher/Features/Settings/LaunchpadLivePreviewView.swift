@@ -89,9 +89,14 @@ final class LaunchpadLivePreviewView: NSView {
     }()
     private var lastRenderSignature: RenderSignature?
     private var activeRender: BlockOperation?
-    private var companionApps: [AppItem] = []
-    private var companionScale: CGFloat?
-    private var lastDockKey: String?
+    private struct DockArtwork: Equatable {
+        let style: DockIconStyle
+        let dark: Bool
+        let companions: [AppItem]
+        let scale: CGFloat
+    }
+    private var requestedDockArtwork: DockArtwork?
+    private var dockRender: BlockOperation?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -230,12 +235,6 @@ final class LaunchpadLivePreviewView: NSView {
         menuLauncherIcon.isHidden = prefs.hideMenuBarIcon
         refreshBackground()
 
-        let dockKey = "\(prefs.dockIconStyle.rawValue)-\(prefs.alwaysUseDarkDockVariant)"
-        if dockKey != lastDockKey {
-            lastDockKey = dockKey
-            dockLauncherIcon.image = IconRenderer.shared.renderDockIcon(style: prefs.dockIconStyle, darkVariant: prefs.alwaysUseDarkDockVariant, size: 64)
-        }
-
         let items = Array(LayoutStore.shared.layout.pages.first?.items.prefix(prefs.pageCapacity) ?? [])
         while tilePool.count < items.count {
             let t = PreviewTileView(); t.isHidden = true; iconsContainer.addSubview(t); tilePool.append(t)
@@ -248,7 +247,9 @@ final class LaunchpadLivePreviewView: NSView {
         for (i, tile) in tilePool.enumerated() {
             guard i < items.count else { tile.isHidden = true; continue }
             let item = items[i]; tile.isHidden = false
-            if tile.iconView.image == nil, case .app(let app) = item { tile.iconView.image = IconRenderer.shared.baseIcon(for: app) }
+            if lastRenderSignature?.items.indices.contains(i) != true || lastRenderSignature?.items[i] != item {
+                tile.iconView.image = nil
+            }
             tile.titleLabel.stringValue = item.title; tile.titleLabel.isHidden = !prefs.showAppNames
             if prefs.showNotificationBadges {
                 var b: String?; if case .app(let a) = item { b = BadgeMonitor.shared.badgeText(for: a) }
@@ -267,13 +268,36 @@ final class LaunchpadLivePreviewView: NSView {
         if forceIcons || sig != lastRenderSignature { lastRenderSignature = sig; renderIcons(for: sig) }
 
         let apps = Array(LayoutStore.shared.allInstalledApps.prefix(dockCompanionIcons.count))
-        if forceIcons || companionApps != apps || companionScale != scale {
-            companionApps = apps; companionScale = scale
-            for (i, iv) in dockCompanionIcons.enumerated() {
-                iv.image = i < apps.count ? IconRenderer.shared.icon(for: apps[i], style: .standard, liveEnabled: false, pointSize: 20, scale: scale) : nil
-            }
+        let dockArtwork = DockArtwork(style: prefs.dockIconStyle, dark: prefs.alwaysUseDarkDockVariant,
+                                      companions: apps, scale: scale)
+        if forceIcons || requestedDockArtwork != dockArtwork {
+            requestedDockArtwork = dockArtwork
+            renderDockArtwork(dockArtwork)
         }
         needsLayout = true
+    }
+
+    private func renderDockArtwork(_ request: DockArtwork) {
+        dockRender?.cancel()
+        let operation = BlockOperation()
+        operation.addExecutionBlock { [weak self, weak operation] in
+            guard let operation, !operation.isCancelled else { return }
+            let renderer = IconRenderer.shared
+            let launcher = renderer.renderDockIcon(style: request.style, darkVariant: request.dark, size: 32)
+            let companions = request.companions.map {
+                renderer.icon(for: $0, style: .standard, liveEnabled: false, pointSize: 20, scale: request.scale)
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.dockRender === operation else { return }
+                self.dockRender = nil
+                self.dockLauncherIcon.image = launcher
+                for (index, view) in self.dockCompanionIcons.enumerated() {
+                    view.image = companions.indices.contains(index) ? companions[index] : nil
+                }
+            }
+        }
+        dockRender = operation
+        renderQueue.addOperation(operation)
     }
 
     private func renderIcons(for sig: RenderSignature) {

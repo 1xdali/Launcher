@@ -26,7 +26,8 @@ final class IconRenderer {
 
     private init() {
         cache.countLimit = 180
-        cache.totalCostLimit = 16 * 1024 * 1024
+        // Keep both styles for a full Retina page ready for repeated switches.
+        cache.totalCostLimit = 32 * 1024 * 1024
         wallpaperCache.countLimit = 3
         wallpaperCache.totalCostLimit = 16 * 1024 * 1024
     }

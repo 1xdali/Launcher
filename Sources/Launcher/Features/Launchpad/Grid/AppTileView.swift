@@ -2,6 +2,39 @@ import AppKit
 import QuartzCore
 
 final class AppTileView: NSView {
+    struct IconRequest: Equatable {
+        let item: GridItem
+        let thumbnailApps: [AppItem]?
+        let style: IconStyle
+        let liveEnabled: Bool
+        let pointSize: CGFloat
+        let scale: CGFloat
+
+        func render() -> IconArtwork {
+            let renderer = IconRenderer.shared
+            switch item {
+            case .app(let app):
+                return IconArtwork(image: renderer.icon(for: app, style: style, liveEnabled: liveEnabled,
+                                                        pointSize: pointSize, scale: scale), thumbnails: nil)
+            case .folder(let folder):
+                guard let thumbnailApps else {
+                    return IconArtwork(image: renderer.folderIcon(for: folder, style: style, liveEnabled: liveEnabled,
+                                                                  pointSize: pointSize, scale: scale), thumbnails: nil)
+                }
+                let plate = renderer.folderIcon(apps: [], style: style, liveEnabled: liveEnabled,
+                                                pointSize: pointSize, scale: scale)
+                let thumbnails = renderer.folderIcon(apps: thumbnailApps, style: style, liveEnabled: liveEnabled,
+                                                     pointSize: pointSize, scale: scale, thumbnailsOnly: true)
+                return IconArtwork(image: plate, thumbnails: thumbnails)
+            }
+        }
+    }
+
+    struct IconArtwork {
+        let image: NSImage
+        let thumbnails: NSImage?
+    }
+
     private static let pixelAlign: AlignmentOptions = [.alignMinXNearest, .alignMinYNearest, .alignWidthNearest, .alignHeightNearest]
     private static let titleFont = NSFont.systemFont(ofSize: 12.5, weight: .medium)
     private static let newAppDotSize: CGFloat = 6
@@ -36,6 +69,7 @@ final class AppTileView: NSView {
     private let alwaysShowName: Bool
     private var renderedPointSize: CGFloat = 0
     private var renderedScale: CGFloat = 0
+    private var renderedStyle: IconStyle?
     private var folderPreview: (page: Int, apps: [AppItem])?
     private var folderThumbnailsClipView: NSView?
     private var folderThumbnails: TileIconView?
@@ -215,22 +249,38 @@ final class AppTileView: NSView {
     }
 
     private func renderIcon(pointSize: CGFloat, scale: CGFloat) {
-        let prefs = LayoutStore.shared.preferences, r = IconRenderer.shared
-        let image: NSImage
-        switch item {
-        case .app(let app):
-            image = r.icon(for: app, style: prefs.iconStyle, liveEnabled: prefs.showLiveIcons, pointSize: pointSize, scale: scale)
-        case .folder(let folder):
-            if let thumbs = folderThumbnails {
-                image = r.folderIcon(apps: [], style: prefs.iconStyle, liveEnabled: prefs.showLiveIcons, pointSize: pointSize, scale: scale)
-                thumbs.setImage(folderThumbnailImage(apps: folderPreview?.apps ?? Array(folder.apps.prefix(9)), pointSize: pointSize, scale: scale), scale: scale)
-                thumbs.isHidden = false
-            } else {
-                image = r.folderIcon(for: folder, style: prefs.iconStyle, liveEnabled: prefs.showLiveIcons, pointSize: pointSize, scale: scale)
-            }
+        let request = makeIconRequest(style: LayoutStore.shared.preferences.iconStyle, pointSize: pointSize, scale: scale)
+        displayIcon(request.render(), for: request)
+    }
+
+    func iconStyleRequest(_ style: IconStyle) -> IconRequest? {
+        guard renderedPointSize > 0, renderedStyle != style else { return nil }
+        return makeIconRequest(style: style, pointSize: renderedPointSize, scale: renderedScale)
+    }
+
+    func applyPreparedIcon(_ artwork: IconArtwork, for request: IconRequest) {
+        guard iconStyleRequest(request.style) == request else { return }
+        displayIcon(artwork, for: request)
+    }
+
+    private func makeIconRequest(style: IconStyle, pointSize: CGFloat, scale: CGFloat) -> IconRequest {
+        var thumbnailApps: [AppItem]?
+        if case .folder(let folder) = item, folderThumbnails != nil {
+            thumbnailApps = folderPreview?.apps ?? Array(folder.apps.prefix(9))
         }
-        iconImageView.setImage(image, scale: scale)
-        renderedPointSize = pointSize; renderedScale = scale
+        return IconRequest(item: item, thumbnailApps: thumbnailApps, style: style,
+                           liveEnabled: LayoutStore.shared.preferences.showLiveIcons, pointSize: pointSize, scale: scale)
+    }
+
+    private func displayIcon(_ artwork: IconArtwork, for request: IconRequest) {
+        if let thumbnails = artwork.thumbnails {
+            folderThumbnails?.setImage(thumbnails, scale: request.scale)
+            folderThumbnails?.isHidden = false
+        }
+        iconImageView.setImage(artwork.image, scale: request.scale)
+        renderedPointSize = request.pointSize
+        renderedScale = request.scale
+        renderedStyle = request.style
     }
 
     private func folderThumbnailImage(apps: [AppItem], pointSize: CGFloat, scale: CGFloat) -> NSImage {
@@ -301,7 +351,7 @@ final class AppTileView: NSView {
 
     func refreshLiveClockIfNeeded() {
         let prefs = LayoutStore.shared.preferences
-        guard prefs.showLiveIcons, renderedPointSize > 0 else { return }
+        guard prefs.showLiveIcons, renderedPointSize > 0, renderedStyle == prefs.iconStyle else { return }
         let hasClock: Bool
         switch item {
         case .app(let a): hasClock = a.bundleIdentifier == "com.apple.clock"
