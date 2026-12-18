@@ -7,7 +7,7 @@ cask "launcher" do
   desc "Native macOS application launcher"
   homepage "https://github.com/1xdali/Launcher"
 
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "Launcher.app"
 end
