@@ -8,8 +8,11 @@ Launcher 是一个原生 macOS 启动台，支持应用搜索、文件夹、透�
 
 ```bash
 brew tap 1xdali/launcher https://github.com/1xdali/Launcher.git
-brew install --cask 1xdali/launcher/launcher
+brew trust 1xdali/launcher
+brew install --cask launcher
 ```
+
+如果你的 Homebrew 版本还没有 `brew trust` 命令，运行第一行和最后一行即可。
 
 安装后，从「应用程序」打开 Launcher。当前发行包使用 ad-hoc 签名，未经 Apple 公证。若 macOS 首次阻止打开，可在「系统设置 → 隐私与安全性」中为 Launcher 选择「仍要打开」。
 
@@ -17,7 +20,7 @@ brew install --cask 1xdali/launcher/launcher
 
 ```bash
 brew update
-brew upgrade --cask 1xdali/launcher/launcher
+brew upgrade --cask launcher
 ```
 
 ## 从源码构建
