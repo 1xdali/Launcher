@@ -1,57 +1,49 @@
 <div align="center">
 
-# Launcher
+<img src="assets/app-icon.png" width="112" height="112" alt="Launcher App Icon" />
 
-**A fast, native macOS Launchpad replacement built in pure AppKit — featuring Liquid Glass icons, customizable grids, silky folder animations, and a classic iOS skeuomorphic Settings panel.**
+<h1>Launcher</h1>
 
-[English](README.md) · [简体中文](README_CN.md)
+<p>
+  <strong>A native, silky-smooth Launchpad replacement for macOS</strong><br/>
+  Pure AppKit · 120fps ProMotion · Liquid Glass Icons · Classic Apple Settings · 100% Local
+</p>
 
-`macOS 13.0+` · `Pure AppKit (Zero SwiftUI)` · `Apple Silicon & Intel`
+<p>
+  <strong>English</strong> · <a href="README_CN.md">简体中文</a>
+</p>
 
-### [⬇️ Download Latest Release (.dmg / .zip)](../../releases/latest)
+<p>
+  <code>macOS 13.0+</code> · <code>Apple Silicon &amp; Intel</code> · <code>Pure AppKit (Zero SwiftUI)</code> · <code>Homebrew Cask</code>
+</p>
 
-*No terminal required — download from GitHub Releases, drag **Launcher.app** into **Applications**, and launch.*
+<p>
+  <a href="../../releases/latest"><strong>⬇ Download Latest Release (.dmg / .zip)</strong></a> ·
+  <a href="#installation">Homebrew Install</a> ·
+  <a href="#features">Features</a>
+</p>
+
+<br/>
+
+<img src="assets/launchpad-home.png" width="820" alt="Launcher Full-Screen Launchpad Grid" />
 
 </div>
 
 ---
 
-## Screenshots
-
-<p align="center">
-  <img src="assets/settings-vintage.png" alt="Classic iOS Skeuomorphic Settings & Live Launchpad Preview" width="820" />
-</p>
-
-<!-- Drop a full-screen Clear / Liquid Glass screenshot at assets/launchpad-clear.png and uncomment below:
-<p align="center">
-  <img src="assets/launchpad-clear.png" alt="Liquid Glass Clear Icons Mode" width="820" />
-</p>
--->
-
-## Features
-
-- **Pure AppKit, Zero SwiftUI** — Native `NSWindow` + `CALayer` rendering for instant startup, low memory footprint, and 120fps ProMotion animations.
-- **Default & Clear (Liquid Glass) Icons** — Switch between standard macOS icons and translucent iOS 26-style Liquid Glass icons with one click (`⌘1` / `⌘2`).
-- **Customizable Grid** — Freely configure columns (`4–10`) and rows (`3–8`) with a live WYSIWYG preview.
-- **Silky Hero-Morph Folders** — Folders expand directly from their icon slot and collapse back smoothly at symmetric speed, with drag-and-drop creation, reordering, and inline renaming.
-- **Classic Apple Skeuomorphic Settings** — Vintage iOS 1–6 grouped pinstripes, glossy icons, rectangular `ON`/`OFF` switches, and Aqua traffic-light buttons (with Light & Dark mode support).
-- **Instant Fuzzy Search & Live Icons** — Type anywhere to filter apps, see live Clock & Calendar icons, notification badges, and running indicators.
-- **Trackpad Pinch & Hot Corners** — Trigger Launcher with a 4-finger trackpad pinch, hot corner, Dock icon, or menu bar icon.
-- **Bilingual UI** — Full English and Simplified Chinese support with instant switching.
-
 ## Installation
 
-### Option 1: Direct Download (Recommended for Most Users)
+### Direct Download (Recommended)
 
-1. Open [**GitHub Releases**](../../releases/latest) and download the latest `.dmg` (or `.zip`).
-2. Open the downloaded file and drag **Launcher.app** into your **Applications** folder.
-3. Open **Launcher** from Applications.
+1. Download the latest `.dmg` (or `.zip`) from [**Releases**](../../releases/latest).
+2. Open the disk image and drag **Launcher.app** into your **Applications** folder.
+3. Because the app is not notarized with a paid Apple Developer certificate, macOS Gatekeeper may show a warning on first launch. Run this one-liner in Terminal to clear the quarantine flag, then open **Launcher**:
 
-> **First-launch note:** Releases are currently ad-hoc signed (not notarized with Apple). If macOS blocks the first launch, open **System Settings → Privacy & Security** and click **Open Anyway** next to Launcher.
+```bash
+xattr -cr /Applications/Launcher.app
+```
 
-### Option 2: Homebrew
-
-Supports Apple Silicon and Intel Macs running macOS 13 (Ventura) or later:
+### Homebrew Cask
 
 ```bash
 brew tap 1xdali/launcher https://github.com/1xdali/Launcher.git
@@ -59,37 +51,91 @@ brew trust 1xdali/launcher
 brew install --cask launcher
 ```
 
-*(If your Homebrew version does not have `brew trust`, run the first and third commands.)*
-
-To upgrade:
+Update or uninstall anytime:
 
 ```bash
-brew update
 brew upgrade --cask launcher
+brew uninstall --cask launcher
 ```
+
+---
+
+## Features
+
+### Full-Screen Grid & Liquid Glass Icons
+- **Customizable Layout**: Freely adjust rows and columns (default `7 × 5`), drag and drop icons to reorder across pages, or drop one app onto another to create folders.
+- **Icon Styles**: Switch between **Default** and **Clear (Liquid Glass)** icon rendering, plus 3 built-in Launcher app icon styles (**Rocket**, **Grid**, **Stack**) with Light and Dark variants.
+- **Live System Icons**: Calendar displays the current weekday and date; Clock renders live sweeping hands in real time.
+
+### Silky 120fps Folder Morphing
+- **Hero-Morph Animations**: Opening and closing folders animate smoothly from the folder's exact grid tile position at native ProMotion frame rates with symmetric open/close pacing.
+- **Instant Dismissal & Focus Control**: Configure click-outside or focus-loss behavior, dimmed wallpaper backdrop, Dock visibility, notification badges, and running-app indicators.
+
+### Classic Apple Skeuomorphic Settings
+A handcrafted iOS 1–6 inspired Preferences window with pinstripes, tactile toggles, classic Aqua window controls, and a real-time Launchpad preview.
+
+<div align="center">
+  <img src="assets/settings-vintage.png" width="820" alt="Launcher Classic Apple Skeuomorphic Settings" />
+</div>
+
+### Fast Search & Flexible Triggers
+- **Instant Fuzzy Search**: Start typing immediately to filter apps by English name, Chinese name, or Pinyin initials, then press `Return` to launch.
+- **Native Triggers**: Open via **Hot Corners**, **Trackpad Pinch Gesture**, **Dock**, or **Menu Bar**—and choose whether Launcher opens on the active cursor screen or the primary display.
+- **Bilingual UI**: Automatically follows system language or switches manually between English and Simplified Chinese.
+
+---
 
 ## Keyboard Shortcuts
 
 | Shortcut | Action |
-| --- | --- |
-| Type anywhere / `⌘F` | Fuzzy search apps |
-| `⌘1` / `⌘2` | Switch Default / Clear (Liquid Glass) icon style |
-| `⌘E` | Edit & reorder pages |
-| `⌘,` | Open Settings |
-| `⌘Z` / `⇧⌘Z` | Undo / Redo layout changes |
-| `Esc` | Close folder / clear search / dismiss Launcher |
+| :--- | :--- |
+| `Type anywhere` | Instant fuzzy search across all installed apps |
+| `Arrow Keys` | Navigate grid icons and search results |
+| `Left` / `Right` or Trackpad Swipe | Switch Launchpad pages |
+| `Return` | Launch the selected app or open folder |
+| `Esc` | Clear search, close open folder, or dismiss Launcher |
+
+---
+
+## Privacy & Performance
+
+- **Pure AppKit & QuartzCore**: Built with zero SwiftUI overhead for instant cold start, low memory footprint, and consistent 120fps animations.
+- **100% Local & Offline**: No accounts, no analytics, no telemetry, and no network requests. All layout preferences stay on your Mac.
+- **Universal Binary Ready**: Supports macOS 13.0 (Ventura) and later on both Apple Silicon and Intel Macs.
+
+---
 
 ## Build from Source
 
-Requires Xcode Command Line Tools (`xcode-select --install`):
+Requires macOS 13.0+ and Xcode Command Line Tools (`swiftc`).
 
 ```bash
+git clone https://github.com/1xdali/Launcher.git
+cd Launcher
+
 # Build for current architecture
 bash build.sh
 
-# Build Universal binary (Apple Silicon + Intel)
+# Build a Universal binary (Apple Silicon + Intel)
 bash build.sh --universal
 
-# Package a distributable .dmg
+# Package a drag-to-Applications .dmg
 bash package-dmg.sh
+```
+
+### Directory Structure
+
+```text
+Sources/
+├── App/                 # AppDelegate, entry point, menu bar & lifecycle
+├── Core/
+│   ├── Models/          # AppItem, FolderItem, layout & preference models
+│   ├── Search/          # Fuzzy & Pinyin search engine
+│   └── Store/           # Persistence & grid state management
+├── Features/
+│   ├── Launchpad/       # Full-screen window, grid, tiles & folder overlay
+│   └── Settings/        # Classic skeuomorphic Settings UI & live preview
+└── Services/
+    ├── Rendering/       # IconRenderer, Clear/Glass effects & live icons
+    └── System/          # App discovery, hot corners & trackpad gestures
 ```

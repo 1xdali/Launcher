@@ -1,57 +1,49 @@
 <div align="center">
 
-# Launcher
+<img src="assets/app-icon.png" width="112" height="112" alt="Launcher 应用图标" />
 
-**纯 AppKit 打造的原生 macOS 启动台替代工具 —— 支持透明液态玻璃图标、自定义网格行列、丝滑文件夹展开动画，以及经典老式苹果拟物设置页。**
+<h1>Launcher</h1>
 
-[English](README.md) · [简体中文](README_CN.md)
+<p>
+  <strong>一款原生、丝滑的 macOS 启动台替代应用</strong><br/>
+  纯 AppKit · 120fps 高刷动画 · 透明液态玻璃图标 · 复古拟物设置页 · 100% 本地运行
+</p>
 
-`macOS 13.0+` · `纯 AppKit（零 SwiftUI）` · `Apple 芯片与 Intel`
+<p>
+  <a href="README.md">English</a> · <strong>简体中文</strong>
+</p>
 
-### [⬇️ 前往 Releases 直接下载安装包（.dmg / .zip）](../../releases/latest)
+<p>
+  <code>macOS 13.0+</code> · <code>Apple Silicon &amp; Intel</code> · <code>纯 AppKit（零 SwiftUI）</code> · <code>Homebrew Cask</code>
+</p>
 
-*普通 Mac 用户无需命令行 —— 下载后打开，将 **Launcher.app** 拖入「应用程序」即可使用。*
+<p>
+  <a href="../../releases/latest"><strong>⬇ 直接下载最新版 (.dmg / .zip)</strong></a> ·
+  <a href="#安装">Homebrew 安装</a> ·
+  <a href="#核心功能">核心功能</a>
+</p>
+
+<br/>
+
+<img src="assets/launchpad-home.png" width="820" alt="Launcher 全屏启动台界面" />
 
 </div>
 
 ---
 
-## 界面预览
+## 安装
 
-<p align="center">
-  <img src="assets/settings-vintage.png" alt="经典老式苹果拟物设置页与实时启动台预览" width="820" />
-</p>
+### 直接下载（推荐）
 
-<!-- 将透明图标全屏截图保存为 assets/launchpad-clear.png 后取消下方注释即可展示：
-<p align="center">
-  <img src="assets/launchpad-clear.png" alt="透明液态玻璃图标模式" width="820" />
-</p>
--->
+1. 前往 [**Releases**](../../releases/latest) 页面下载最新的 `.dmg`（或 `.zip`）安装包。
+2. 打开磁盘镜像，将 **Launcher.app** 拖入 **应用程序（Applications）** 文件夹。
+3. 由于应用未购买 Apple 开发者证书公证，首次打开时系统可能会拦截提示「已损坏」或「无法验证开发者」。在终端执行以下一行命令解除隔离属性后即可正常打开：
 
-## 核心特性
+```bash
+xattr -cr /Applications/Launcher.app
+```
 
-- **纯 AppKit 零 SwiftUI**：原生 `NSWindow` + `CALayer` 渲染，启动迅速、内存占用低，ProMotion 高刷屏满帧运行。
-- **默认 / 透明（液态玻璃）双图标风格**：一键在原生图标与 iOS 26 风格通透玻璃图标之间切换（快捷键 `⌘1` / `⌘2`）。
-- **自定义网格布局**：自由调节列数（`4–10`）与行数（`3–8`），设置页内置实时预览，所见即所得。
-- **丝滑文件夹动效**：点击文件夹直接从原图标位置平滑放大展开，展开与收起速度对称，支持拖拽建夹、排序与重命名。
-- **经典老式苹果拟物设置页**：致敬 iOS 1–6 的钢蓝高光导航栏、竖条纹背景、圆角分组卡片、矩形 `ON`/`OFF` 开关与 Aqua 玻璃球窗口按钮（同时适配浅色/深色模式）。
-- **实时搜索与动态图标**：任意键直接模糊搜索应用，支持动态时钟与日历图标、通知角标与运行指示点。
-- **多种呼出方式**：支持触控板四指捏合、屏幕触发角、程序坞图标与菜单栏图标。
-- **中英文双语界面**：支持跟随系统或一键切换中文 / English。
-
-## 安装方式
-
-### 方式一：直接下载安装（推荐普通用户）
-
-1. 打开 [**GitHub Releases**](../../releases/latest)，下载最新版本的 `.dmg`（或 `.zip`）安装包。
-2. 双击打开，将 **Launcher.app** 拖入「应用程序（Applications）」文件夹。
-3. 从「应用程序」启动 **Launcher**。
-
-> **首次打开提示：** 当前发行包使用 ad-hoc 签名，未经 Apple 公证。若 macOS 首次提示无法打开，前往 **系统设置 → 隐私与安全性**，在 Launcher 旁点击 **仍要打开** 即可。
-
-### 方式二：使用 Homebrew 安装
-
-支持运行 macOS 13（Ventura）或更新版本的 Apple 芯片与 Intel Mac：
+### Homebrew Cask
 
 ```bash
 brew tap 1xdali/launcher https://github.com/1xdali/Launcher.git
@@ -59,37 +51,91 @@ brew trust 1xdali/launcher
 brew install --cask launcher
 ```
 
-*（如果你的 Homebrew 版本没有 `brew trust` 命令，直接运行第一行和第三行即可。）*
-
-升级命令：
+后续更新或卸载：
 
 ```bash
-brew update
 brew upgrade --cask launcher
+brew uninstall --cask launcher
 ```
 
-## 常用快捷键
+---
+
+## 核心功能
+
+### 全屏网格与透明图标
+- **自定义布局**：自由调整行列数（默认 `7 × 5`），支持拖拽排序、跨页移动，以及拖放合并创建文件夹。
+- **图标样式**：支持 **默认** 与 **透明（液态玻璃）** 两种图标风格，并提供 **火箭**、**网格**、**层叠** 3 款应用图标及深/浅色切换。
+- **动态系统图标**：日历图标实时显示当前星期与日期，时钟图标实时走针。
+
+### 120fps 丝滑文件夹展开动画
+- **Hero-Morph 缩放**：点击文件夹从网格图标原位丝滑展开与收起，展开与收回速度对称一致，原生适配 ProMotion 高刷新率。
+- **细节显示开关**：支持调暗背景、自定义壁纸/实时桌面壁纸、隐藏应用名称、显示程序坞、通知角标与运行指示点。
+
+### 复古苹果拟物风格设置页
+致敬经典 iOS 1–6 拟物化设计，配备条纹背景、质感滑块开关、老式 Aqua 窗口红黄绿按钮与顶部实时启动台预览。
+
+<div align="center">
+  <img src="assets/settings-vintage.png" width="820" alt="Launcher 复古苹果拟物设置页" />
+</div>
+
+### 极速搜索与灵活触发
+- **即时模糊搜索**：打开启动台直接打字即可搜索应用，支持英文、中文与拼音首字母匹配，按 `回车` 立即启动。
+- **多方式唤起**：支持 **触发角**、**触控板捏合手势**、**程序坞** 与 **菜单栏** 入口，可指定在指针所在屏或主屏幕打开。
+- **中英双语界面**：默认跟随系统语言，也可在设置中随时切换。
+
+---
+
+## 快捷键
 
 | 快捷键 | 功能 |
-| --- | --- |
-| 直接输入 / `⌘F` | 模糊搜索应用 |
-| `⌘1` / `⌘2` | 切换默认 / 透明图标风格 |
-| `⌘E` | 编辑与调整页面顺序 |
-| `⌘,` | 打开设置页 |
-| `⌘Z` / `⇧⌘Z` | 撤销 / 重做布局修改 |
-| `Esc` | 关闭文件夹 / 清空搜索 / 退出启动台 |
+| :--- | :--- |
+| `直接输入` | 模糊搜索所有已安装应用（支持拼音） |
+| `方向键` | 在网格图标或搜索结果间移动选择 |
+| `左` / `右` 键或触控板滑动 | 切换启动台页面 |
+| `Return` | 启动选中应用或展开文件夹 |
+| `Esc` | 清空搜索、收起文件夹或退出启动台 |
+
+---
+
+## 隐私与性能
+
+- **纯 AppKit + QuartzCore**：零 SwiftUI 依赖，启动迅速、内存占用低，动画全程流畅跟手。
+- **100% 本地离线**：无账号登录、无埋点统计、无任何联网请求，所有布局与偏好设置均保存在本机。
+- **双架构支持**：支持 macOS 13.0 (Ventura) 及以上系统，兼容 Apple Silicon 与 Intel 芯片。
+
+---
 
 ## 从源码构建
 
-安装 Xcode 命令行工具（`xcode-select --install`）后运行：
+需要 macOS 13.0+ 与 Xcode 命令行工具（`swiftc`）。
 
 ```bash
-# 构建当前架构
+git clone https://github.com/1xdali/Launcher.git
+cd Launcher
+
+# 构建当前架构版本
 bash build.sh
 
-# 构建通用版本（Apple Silicon + Intel）
+# 构建通用二进制版本（Apple Silicon + Intel）
 bash build.sh --universal
 
-# 一键打包 .dmg 安装镜像
+# 打包为可直接拖入 Applications 的 .dmg
 bash package-dmg.sh
+```
+
+### 目录结构
+
+```text
+Sources/
+├── App/                 # AppDelegate、应用入口、菜单栏与生命周期
+├── Core/
+│   ├── Models/          # 应用、文件夹、布局与偏好设置数据模型
+│   ├── Search/          # 模糊搜索与拼音匹配引擎
+│   └── Store/           # 布局持久化与状态管理
+├── Features/
+│   ├── Launchpad/       # 全屏窗口、网格视图、图标瓦片与文件夹浮层
+│   └── Settings/        # 复古拟物设置窗口与实时预览
+└── Services/
+    ├── Rendering/       # 图标渲染、透明玻璃效果与动态图标
+    └── System/          # 应用扫描、触发角与触控板手势监听
 ```
