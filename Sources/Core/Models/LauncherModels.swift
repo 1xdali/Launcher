@@ -110,6 +110,8 @@ enum AppLanguage: String, Codable, CaseIterable {
 func L(_ english: String, _ chinese: String) -> String { AppLanguage.current.usesChinese ? chinese : english }
 
 struct LauncherPreferences: Codable, Equatable {
+    static let defaultGridColumns = 7
+    static let defaultGridRows = 5
     static let gridColumnsRange = 4...10
     static let gridRowsRange = 3...8
 
@@ -124,8 +126,8 @@ struct LauncherPreferences: Codable, Equatable {
     var keepInDock = true
     var alwaysUseDarkDockVariant = false
 
-    var gridColumns = 7
-    var gridRows = 5
+    var gridColumns = Self.defaultGridColumns
+    var gridRows = Self.defaultGridRows
     var dimBackground = false
     var customWallpaperFilename: String?
     var showDock = true
@@ -153,8 +155,8 @@ struct LauncherPreferences: Codable, Equatable {
         dockIconStyle = try c.decodeIfPresent(DockIconStyle.self, forKey: .dockIconStyle) ?? .grid
         keepInDock = try c.decodeIfPresent(Bool.self, forKey: .keepInDock) ?? true
         alwaysUseDarkDockVariant = try c.decodeIfPresent(Bool.self, forKey: .alwaysUseDarkDockVariant) ?? false
-        let rawCols = try c.decodeIfPresent(Int.self, forKey: .gridColumns) ?? 7
-        let rawRows = try c.decodeIfPresent(Int.self, forKey: .gridRows) ?? 5
+        let rawCols = try c.decodeIfPresent(Int.self, forKey: .gridColumns) ?? Self.defaultGridColumns
+        let rawRows = try c.decodeIfPresent(Int.self, forKey: .gridRows) ?? Self.defaultGridRows
         gridColumns = min(Self.gridColumnsRange.upperBound, max(Self.gridColumnsRange.lowerBound, rawCols))
         gridRows = min(Self.gridRowsRange.upperBound, max(Self.gridRowsRange.lowerBound, rawRows))
         dimBackground = try c.decodeIfPresent(Bool.self, forKey: .dimBackground) ?? false

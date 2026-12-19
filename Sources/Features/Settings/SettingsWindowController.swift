@@ -471,12 +471,12 @@ final class SettingsWindowController: NSWindowController {
     private func resetLayoutClicked() {
         let a = NSAlert()
         a.messageText = L("Reset Home Screen Layout?", "要重置主屏幕布局吗？")
-        a.informativeText = L("All pages and folders will be restored to default. You can still Undo with ⌘Z.", "所有页面和文件夹都将恢复为默认布局。你可以按 ⌘Z 撤销。")
+        a.informativeText = L("Pages and folders will return to the default layout with 7 columns and 5 rows. Press ⌘Z to undo.",
+                              "页面和文件夹将恢复为默认布局，网格将恢复为 7 列、5 行。按 ⌘Z 可以撤销。")
         a.addButton(withTitle: L("Reset", "重置")); a.addButton(withTitle: L("Cancel", "取消"))
         if a.runModal() == .alertFirstButtonReturn {
             LayoutStore.shared.resetLayout()
-            updateFooterSummary()
-            livePreviewView.refreshPreview(forceIcons: true)
+            syncFromStore()
         }
     }
 }

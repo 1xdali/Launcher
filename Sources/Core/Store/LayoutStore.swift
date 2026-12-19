@@ -15,7 +15,12 @@ final class LayoutStore {
         return supportDirectory.appendingPathComponent(name)
     }
 
-    struct UndoEntry { let state: LayoutState; let actionName: String }
+    private typealias GridSize = (columns: Int, rows: Int)
+    private struct UndoEntry {
+        let state: LayoutState
+        let actionName: String
+        let grid: GridSize?
+    }
     private struct AppDiscovery: Codable, Equatable { var installedPaths: Set<String>; var unopenedPaths: Set<String> }
 
     private(set) var layout = LayoutState(pages: [PageModel()])
@@ -218,8 +223,13 @@ final class LayoutStore {
     }
 
     private func reconcileUndoHistory() {
-        undoStack = undoStack.map { UndoEntry(state: reconciledLayout($0.state), actionName: $0.actionName) }
-        redoStack = redoStack.map { UndoEntry(state: reconciledLayout($0.state), actionName: $0.actionName) }
+        func reconcile(_ entry: UndoEntry) -> UndoEntry {
+            let capacity = entry.grid.map { $0.columns * $0.rows }
+            return UndoEntry(state: reconciledLayout(entry.state, capacity: capacity),
+                             actionName: entry.actionName, grid: entry.grid)
+        }
+        undoStack = undoStack.map(reconcile)
+        redoStack = redoStack.map(reconcile)
     }
 
     @discardableResult
@@ -257,8 +267,9 @@ final class LayoutStore {
         onNewAppMarksChanged?()
     }
 
-    private func reconciledLayout(_ previous: LayoutState) -> LayoutState {
+    private func reconciledLayout(_ previous: LayoutState, capacity: Int? = nil) -> LayoutState {
         var next = previous
+        let capacity = capacity ?? pageCapacity
         let byPath = Dictionary(uniqueKeysWithValues: allInstalledApps.map { ($0.path, $0) })
         var seen = Set<String>()
 
@@ -284,7 +295,7 @@ final class LayoutStore {
         }
 
         for app in allInstalledApps where !seen.contains(app.path) {
-            if next.pages.isEmpty || next.pages[next.pages.count - 1].items.count >= pageCapacity {
+            if next.pages.isEmpty || next.pages[next.pages.count - 1].items.count >= capacity {
                 next.pages.append(PageModel(items: [.app(app)]))
             } else {
                 next.pages[next.pages.count - 1].items.append(.app(app))
@@ -402,22 +413,46 @@ final class LayoutStore {
 
     // MARK: - Undo / Redo
 
-    private func recordUndo(_ name: String) {
-        undoStack.append(UndoEntry(state: layout, actionName: name))
+    private var gridSize: GridSize { (preferences.gridColumns, preferences.gridRows) }
+
+    private func recordUndo(_ name: String, grid: GridSize? = nil) {
+        undoStack.append(UndoEntry(state: layout, actionName: name, grid: grid))
         if undoStack.count > Self.maxUndoSteps { undoStack.removeFirst(undoStack.count - Self.maxUndoSteps) }
         redoStack.removeAll()
     }
 
-    @discardableResult func undo() -> String? { applyHistory(from: &undoStack, to: &redoStack) }
-    @discardableResult func redo() -> String? { applyHistory(from: &redoStack, to: &undoStack) }
+    @discardableResult func undo() -> String? {
+        guard let entry = undoStack.popLast() else { return nil }
+        redoStack.append(historySnapshot(for: entry))
+        return restoreHistory(entry)
+    }
 
-    private func applyHistory(from source: inout [UndoEntry], to dest: inout [UndoEntry]) -> String? {
-        guard let entry = source.popLast() else { return nil }
-        dest.append(UndoEntry(state: layout, actionName: entry.actionName))
+    @discardableResult func redo() -> String? {
+        guard let entry = redoStack.popLast() else { return nil }
+        undoStack.append(historySnapshot(for: entry))
+        return restoreHistory(entry)
+    }
+
+    private func historySnapshot(for entry: UndoEntry) -> UndoEntry {
+        UndoEntry(state: layout, actionName: entry.actionName, grid: entry.grid == nil ? nil : gridSize)
+    }
+
+    private func restoreHistory(_ entry: UndoEntry) -> String {
+        let gridChanged = entry.grid.map(setGridForLayout) ?? false
         layout = entry.state
         cascadeOverflowIfNeeded(startingAt: 0)
         commitLayout()
+        if gridChanged { onPreferencesChanged?() }
         return entry.actionName
+    }
+
+    // Reset and history already supply a layout for the new grid size.
+    private func setGridForLayout(_ size: GridSize) -> Bool {
+        guard gridSize != size else { return false }
+        preferences.gridColumns = size.columns
+        preferences.gridRows = size.rows
+        try? savePreferences(preferences)
+        return true
     }
 
     // MARK: - Layout Mutations
@@ -553,7 +588,8 @@ final class LayoutStore {
     }
 
     func resetLayout() {
-        recordUndo("Reset Layout")
+        let defaults: GridSize = (LauncherPreferences.defaultGridColumns, LauncherPreferences.defaultGridRows)
+        recordUndo("Reset Layout", grid: gridSize == defaults ? nil : gridSize)
         cancelPendingScan()
         var marksChanged = false
         if let apps = Self.scanInstalledApps() {
@@ -561,8 +597,10 @@ final class LayoutStore {
             marksChanged = updateAppCatalog(apps)
             if changed { reconcileUndoHistory() }
         }
+        let gridChanged = setGridForLayout(defaults)
         layout = buildDefaultLayout(from: allInstalledApps)
         commitLayout()
+        if gridChanged { onPreferencesChanged?() }
         if marksChanged { onNewAppMarksChanged?() }
     }
 
