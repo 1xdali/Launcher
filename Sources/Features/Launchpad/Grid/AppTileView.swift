@@ -39,9 +39,13 @@ final class AppTileView: NSView {
     private static let titleFont = NSFont.systemFont(ofSize: 12.5, weight: .medium)
     private static let newAppDotSize: CGFloat = 6
 
+    private static let asyncIconQueue: OperationQueue = { let q = OperationQueue(); q.name = "Launcher.tileIcons"; q.qualityOfService = .userInteractive; q.maxConcurrentOperationCount = 4; return q }()
+
     let item: GridItem
     var pageIndex = 0
     var itemIndex = 0
+    var asyncIconRender = false
+    private var pendingAsyncRequest: IconRequest?
     var onAccessibilityPress: (() -> Void)?
 
     let iconContainer = NSView()
@@ -242,6 +246,7 @@ final class AppTileView: NSView {
     }
 
     func refreshAppearance() {
+        pendingAsyncRequest = nil
         renderedPointSize = 0
         titleLabel.isHidden = !(alwaysShowName || LayoutStore.shared.preferences.showAppNames)
         refreshIndicators()
@@ -250,6 +255,22 @@ final class AppTileView: NSView {
 
     private func renderIcon(pointSize: CGFloat, scale: CGFloat) {
         let request = makeIconRequest(style: LayoutStore.shared.preferences.iconStyle, pointSize: pointSize, scale: scale)
+        if asyncIconRender, case .app(let app) = item {
+            if let hit = IconRenderer.shared.cachedIcon(for: app, style: request.style, liveEnabled: request.liveEnabled, pointSize: pointSize, scale: scale) {
+                displayIcon(IconArtwork(image: hit, thumbnails: nil), for: request)
+                return
+            }
+            renderedPointSize = pointSize; renderedScale = scale; renderedStyle = request.style
+            pendingAsyncRequest = request
+            Self.asyncIconQueue.addOperation { [weak self] in
+                let artwork = autoreleasepool { request.render() }
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.pendingAsyncRequest == request else { return }
+                    self.displayIcon(artwork, for: request)
+                }
+            }
+            return
+        }
         displayIcon(request.render(), for: request)
     }
 
@@ -273,6 +294,7 @@ final class AppTileView: NSView {
     }
 
     private func displayIcon(_ artwork: IconArtwork, for request: IconRequest) {
+        pendingAsyncRequest = nil
         if let thumbnails = artwork.thumbnails {
             folderThumbnails?.setImage(thumbnails, scale: request.scale)
             folderThumbnails?.isHidden = false

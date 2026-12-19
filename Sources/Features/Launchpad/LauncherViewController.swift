@@ -738,27 +738,34 @@ final class LauncherViewController: NSViewController, SearchBarViewDelegate, Pag
         let resolved = sourceRect ?? folderTile(withId: folder.id, preferredPage: currentPage).map { visualFolderPlateRect(for: $0.tile) }
         if let overlay = closingFolderOverlay, overlay.folder.id == folder.id {
             closingFolderOverlay = nil; activeFolderOverlay = overlay; setHiddenFolderId(folder.id)
-            updateSettingsButtonVisibility(); overlay.sourceRect = resolved; overlay.reload(folder: folder); overlay.animateIn()
+            updateSettingsButtonVisibility(); animateBackgroundForFolder(open: true, animated: true)
+            overlay.sourceRect = resolved; overlay.reload(folder: folder); overlay.animateIn()
             return
         }
         closeFolderOverlay(animated: false)
         let overlay = FolderOverlayView(folder: folder, frame: view.bounds, sourceRect: resolved)
         overlay.delegate = self; view.addSubview(overlay); activeFolderOverlay = overlay
-        setHiddenFolderId(folder.id); updateSettingsButtonVisibility(); overlay.animateIn()
+        setHiddenFolderId(folder.id); updateSettingsButtonVisibility()
+        animateBackgroundForFolder(open: true, animated: true); overlay.animateIn()
     }
 
     private func closeFolderOverlay(animated: Bool) {
         if !animated {
             closingFolderOverlay?.removeFromSuperview(); closingFolderOverlay = nil
-            if activeFolderOverlay == nil { setHiddenFolderId(nil) }
+            if activeFolderOverlay == nil { setHiddenFolderId(nil); animateBackgroundForFolder(open: false, animated: false) }
         }
         guard let overlay = activeFolderOverlay else { return }
         activeFolderOverlay = nil; updateSettingsButtonVisibility()
+        animateBackgroundForFolder(open: false, animated: animated)
         if let match = folderTile(withId: overlay.folder.id, preferredPage: currentPage) {
             overlay.sourceRect = visualFolderPlateRect(for: match.tile)
         }
         if animated {
             closingFolderOverlay = overlay
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self, weak overlay] in
+                guard let self, let overlay, self.closingFolderOverlay === overlay, self.activeFolderOverlay == nil else { return }
+                self.setHiddenFolderId(nil)
+            }
             overlay.dismiss(animated: true) { [weak self, weak overlay] in
                 guard let self, let overlay, self.closingFolderOverlay === overlay else { return }
                 self.closingFolderOverlay = nil; overlay.removeFromSuperview()
@@ -767,6 +774,23 @@ final class LauncherViewController: NSViewController, SearchBarViewDelegate, Pag
         } else {
             overlay.dismiss(animated: false) { overlay.removeFromSuperview() }; setHiddenFolderId(nil)
         }
+    }
+
+    private func animateBackgroundForFolder(open: Bool, animated: Bool) {
+        let target: Float = open ? 0.16 : 1.0
+        let dur: CFTimeInterval = (!animated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) ? 0 : 0.28
+        let curve = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        for layer in [viewportView.layer, searchBar.layer, pageControl.layer].compactMap({ $0 }) {
+            if dur > 0 {
+                let a = CABasicAnimation(keyPath: "opacity")
+                a.fromValue = layer.presentation()?.opacity ?? layer.opacity
+                a.toValue = target; a.duration = dur; a.timingFunction = curve
+                layer.add(a, forKey: "folderBgFade")
+            } else { layer.removeAnimation(forKey: "folderBgFade") }
+            layer.opacity = target
+        }
+        CATransaction.commit()
     }
 
     func folderOverlayDidRequestClose(_ overlay: FolderOverlayView) { if activeFolderOverlay === overlay { closeFolderOverlay(animated: true) } }

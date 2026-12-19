@@ -17,9 +17,9 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
     private(set) var folder: FolderItem
     var sourceRect: NSRect?
 
-    private let blurredBackdropView = NSVisualEffectView()
     private let dimBackdrop = NSView()
     private var isClosing = false
+    private var hasLaidOut = false
     private var presentationID = 0
     private let titleContainer = NSView()
     private let titlePillBg = NSView()
@@ -66,14 +66,8 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
         wantsLayer = true
         let reduceTrans = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
 
-        blurredBackdropView.frame = bounds; blurredBackdropView.autoresizingMask = [.width, .height]
-        blurredBackdropView.material = .fullScreenUI; blurredBackdropView.blendingMode = .withinWindow
-        blurredBackdropView.state = .active; blurredBackdropView.appearance = NSAppearance(named: .vibrantDark)
-        blurredBackdropView.isHidden = reduceTrans
-        addSubview(blurredBackdropView)
-
         dimBackdrop.frame = bounds; dimBackdrop.autoresizingMask = [.width, .height]; dimBackdrop.wantsLayer = true
-        dimBackdrop.layer?.backgroundColor = NSColor(white: 0.08, alpha: reduceTrans ? 1 : 0.14).cgColor
+        dimBackdrop.layer?.backgroundColor = NSColor(white: 0.05, alpha: reduceTrans ? 0.96 : 0.46).cgColor
         addSubview(dimBackdrop)
 
         titleContainer.wantsLayer = true
@@ -99,13 +93,14 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
         titleContainer.addSubview(titleClearBtn)
 
         cardContainer.wantsLayer = true; cardContainer.layer?.masksToBounds = false
-        cardContainer.layer?.shadowColor = NSColor.black.cgColor; cardContainer.layer?.shadowOpacity = 0.28
-        cardContainer.layer?.shadowRadius = 26; cardContainer.layer?.shadowOffset = CGSize(width: 0, height: -10)
+        cardContainer.layer?.allowsEdgeAntialiasing = true
+        cardContainer.layer?.shadowColor = NSColor.black.cgColor; cardContainer.layer?.shadowOpacity = 0.30
+        cardContainer.layer?.shadowRadius = 24; cardContainer.layer?.shadowOffset = CGSize(width: 0, height: -10)
         addSubview(cardContainer)
 
         cardGlassFill.wantsLayer = true; cardGlassFill.layer?.cornerCurve = .continuous; cardGlassFill.layer?.masksToBounds = true
         if #available(macOS 14.0, *) { cardGlassFill.clipsToBounds = true }
-        cardGlassFill.layer?.backgroundColor = (reduceTrans ? NSColor(white: 0.17, alpha: 1) : NSColor(white: 1, alpha: 0.08)).cgColor
+        cardGlassFill.layer?.backgroundColor = (reduceTrans ? NSColor(white: 0.17, alpha: 1) : NSColor(white: 0.92, alpha: 0.14)).cgColor
         cardGlassFill.layer?.borderWidth = 1; cardGlassFill.layer?.borderColor = NSColor(white: 1, alpha: 0.42).cgColor
         cardSheenLayer.colors = [NSColor(white: 1, alpha: 0.14).cgColor, NSColor(white: 1, alpha: 0.01).cgColor, NSColor(white: 1, alpha: 0.05).cgColor]
         cardSheenLayer.startPoint = CGPoint(x: 0.15, y: 1); cardSheenLayer.endPoint = CGPoint(x: 0.85, y: 0)
@@ -134,11 +129,13 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
         guard changed else { return }
 
         cancelDrag(restoreLayout: false)
+        let initialIconSize = computedIconSize(for: bounds.size)
         var reusable = Dictionary(grouping: tiles, by: \.item)
         tiles = folder.apps.enumerated().map { index, app in
             let item = GridItem.app(app)
             let tile = reusable[item]?.popLast() ?? {
-                let t = AppTileView(item: item, iconSize: 82)
+                let t = AppTileView(item: item, iconSize: initialIconSize)
+                t.asyncIconRender = true
                 t.onAccessibilityPress = { [weak self] in if let self, !self.isClosing { self.delegate?.folderOverlay(self, didLaunchApp: app) } }
                 pagesTrack.addSubview(t); return t
             }()
@@ -185,10 +182,21 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
         snapFolderPage(to: sender.tag, animated: true)
     }
 
+    private func computedIconSize(for size: NSSize) -> CGFloat {
+        guard size.width > 0, size.height > 0 else { return 82 }
+        let portrait = size.height > size.width
+        let cardW = floor(min(700, max(320, size.width * (portrait ? 0.63 : 0.30)), max(1, size.width - 40), max(1, size.height * 0.62)))
+        let cardH = floor(cardW * 1.035)
+        let dotsH = floor(cardW * 0.089), sidePad = floor(cardW * (portrait ? 0.052 : 0.039))
+        let vpW = cardW - 2 * sidePad, vpH = cardH - dotsH - floor(cardW * 0.035)
+        let showNames = LayoutStore.shared.preferences.showAppNames
+        return floor(min((vpW / CGFloat(columns)) * (portrait ? 0.77 : 0.86), (vpH / CGFloat(rows)) * (showNames ? 0.79 : 0.88)))
+    }
+
     override func layout() {
         super.layout()
-        blurredBackdropView.frame = bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
+        hasLaidOut = true
 
         let portrait = bounds.height > bounds.width
         let cardW = floor(min(700, max(320, bounds.width * (portrait ? 0.63 : 0.30)), max(1, bounds.width - 40), max(1, bounds.height * 0.62)))
@@ -198,6 +206,7 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
         let corner = cardW * 0.155
         cardContainer.frame = NSRect(x: cardX, y: cardY, width: cardW, height: cardH)
         cardContainer.layer?.cornerRadius = corner; cardContainer.layer?.cornerCurve = .continuous
+        cardContainer.layer?.shadowPath = CGPath(roundedRect: cardContainer.bounds, cornerWidth: corner, cornerHeight: corner, transform: nil)
         cardGlassFill.frame = cardContainer.bounds; cardGlassFill.layer?.cornerRadius = corner
         cardSheenLayer.frame = cardGlassFill.bounds
 
@@ -294,7 +303,7 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
     }
 
     func animateIn() {
-        layout()
+        if !hasLaidOut { layout() }
         let first = presentationID == 0
         isClosing = false
         animatePresentation(showing: true, firstPresentation: first)
@@ -304,7 +313,8 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
     func dismiss(animated: Bool, completion: @escaping () -> Void) {
         isClosing = true; cancelDrag()
         pressedDot?.highlight(false); pressedDot = nil; scrollStartedInCard = false
-        snapFolderPage(to: currentFolderPage, animated: true)
+        let targetOffset = -CGFloat(currentFolderPage) * pagesViewport.bounds.width
+        if abs(pageMotion.offset - targetOffset) > 0.5 { snapFolderPage(to: currentFolderPage, animated: true) }
         endTitleEditing(commit: true, restoreFocus: true)
         if let r = window?.firstResponder as? NSView, r.isDescendant(of: self) { window?.makeFirstResponder(superview) }
         if animated { animatePresentation(showing: false, completion: completion) }
@@ -318,46 +328,47 @@ final class FolderOverlayView: NSView, NSTextFieldDelegate {
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let targetOpacity: Float = showing ? 1 : 0
         let curve = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
-        let spring: (String, Any, Any) -> CASpringAnimation = { key, from, to in
-            let a = CASpringAnimation(keyPath: key)
-            a.fromValue = from; a.toValue = to; a.mass = 1; a.stiffness = showing ? 360 : 420; a.damping = showing ? 33 : 37
-            a.duration = min(0.42, a.settlingDuration); return a
-        }
-        let addFade: (CALayer, CFTimeInterval) -> Void = { layer, dur in
+        let dur: CFTimeInterval = reduce ? 0.10 : 0.28
+        let addFade: (CALayer, CFTimeInterval) -> Void = { layer, d in
             let a = CABasicAnimation(keyPath: "opacity")
             a.fromValue = firstPresentation ? 0 : (layer.presentation()?.opacity ?? layer.opacity)
-            a.toValue = targetOpacity; a.duration = dur; a.timingFunction = curve
+            a.toValue = targetOpacity; a.duration = d; a.timingFunction = curve
             layer.opacity = targetOpacity; layer.add(a, forKey: "folderFade")
+        }
+        let addTransform: (CALayer, CATransform3D, CATransform3D, String) -> Void = { layer, from, to, key in
+            let a = CABasicAnimation(keyPath: "transform")
+            a.fromValue = NSValue(caTransform3D: from); a.toValue = NSValue(caTransform3D: to)
+            a.duration = dur; a.timingFunction = curve
+            layer.transform = to; layer.add(a, forKey: key)
         }
 
         CATransaction.begin(); CATransaction.setDisableActions(true)
         if let completion { CATransaction.setCompletionBlock { [weak self] in if self?.presentationID == id { completion() } } }
 
-        let bdDur: CFTimeInterval = reduce ? 0.10 : (showing ? 0.24 : 0.20)
-        [blurredBackdropView.layer, dimBackdrop.layer].compactMap { $0 }.forEach { addFade($0, bdDur) }
+        if let dl = dimBackdrop.layer { addFade(dl, dur) }
 
         if let tl = titleContainer.layer {
-            addFade(tl, reduce ? 0.10 : (showing ? 0.22 : 0.14))
+            addFade(tl, reduce ? 0.10 : dur * 0.80)
             if !reduce {
                 let collapsed = CATransform3DMakeTranslation(0, -14, 0)
                 let from = firstPresentation ? collapsed : (tl.presentation()?.transform ?? tl.transform)
-                let to = showing ? CATransform3DIdentity : collapsed
-                tl.transform = to; tl.add(spring("transform", NSValue(caTransform3D: from), NSValue(caTransform3D: to)), forKey: "titleSlide")
+                addTransform(tl, from, showing ? CATransform3DIdentity : collapsed, "titleSlide")
             } else { tl.removeAnimation(forKey: "titleSlide"); tl.transform = CATransform3DIdentity }
         }
 
         if !reduce {
-            if sourceRect != nil { card.removeAnimation(forKey: "folderFade"); card.opacity = 1 } else { addFade(card, bdDur) }
             let collapsed = collapsedCardTransform()
             let fromT = firstPresentation ? collapsed : (card.presentation()?.transform ?? card.transform)
-            let toT = showing ? CATransform3DIdentity : collapsed
-            card.transform = toT; card.add(spring("transform", NSValue(caTransform3D: fromT), NSValue(caTransform3D: toT)), forKey: "folderZoom")
-            let openR = cardContainer.bounds.width * 0.155, closedR = cardContainer.bounds.width * 0.226
-            let toR = showing ? openR : closedR
-            for l in [card, cardGlassFill.layer].compactMap({ $0 }) {
-                let fromR = firstPresentation ? closedR : (l.presentation()?.cornerRadius ?? l.cornerRadius)
-                l.cornerRadius = toR; l.add(spring("cornerRadius", fromR, toR), forKey: "folderCorner")
-            }
+            addTransform(card, fromT, showing ? CATransform3DIdentity : collapsed, "folderZoom")
+            if showing {
+                if sourceRect != nil { card.removeAnimation(forKey: "folderFade"); card.opacity = 1 } else { addFade(card, dur) }
+            } else if sourceRect != nil {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = card.presentation()?.opacity ?? card.opacity; fade.toValue = 0
+                fade.beginTime = CACurrentMediaTime() + dur * 0.62
+                fade.duration = dur * 0.38; fade.fillMode = .backwards; fade.timingFunction = curve
+                card.opacity = 0; card.add(fade, forKey: "folderFade")
+            } else { addFade(card, dur) }
         } else {
             addFade(card, 0.10); card.removeAnimation(forKey: "folderZoom"); card.transform = CATransform3DIdentity
         }

@@ -1,3 +1,4 @@
+import Accelerate
 import AppKit
 import CoreGraphics
 import CoreImage
@@ -102,6 +103,19 @@ final class IconRenderer {
         return NSWorkspace.shared.icon(forFile: app.path)
     }
 
+    func cachedIcon(for app: AppItem, style: IconStyle, liveEnabled: Bool = true,
+                    pointSize: CGFloat = 192, scale: CGFloat = 2) -> NSImage? {
+        if liveEnabled && app.bundleIdentifier == "com.apple.clock" { return nil }
+        let pixels = pixelSide(pointSize: pointSize, scale: scale)
+        let reduce = style == .clear && NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        if liveEnabled && app.bundleIdentifier == "com.apple.iCal" {
+            let key = "cal|\(Self.dayKeyFmt.string(from: Date()))|\(style.rawValue)|\(pixels)|\(reduce)" as NSString
+            return cache.object(forKey: key)
+        }
+        let key = "\(app.path)|\(style.rawValue)|\(pixels)|\(reduce)" as NSString
+        return cache.object(forKey: key)
+    }
+
     func icon(for app: AppItem, style: IconStyle, liveEnabled: Bool = true,
               pointSize: CGFloat = 192, scale: CGFloat = 2) -> NSImage {
         if liveEnabled {
@@ -120,11 +134,13 @@ final class IconRenderer {
                 base.draw(in: canvas, from: .zero, operation: .sourceOver, fraction: 1)
             } else {
                 drawClearPlate(ctx, reduce: reduce)
-                if let glyph = renderClearGlyph(base, side: min(320, pixels), reduce: reduce) {
+                // Extract coverage above the output resolution so diagonal edges keep subpixel detail.
+                let glyphSide = min(432, max(128, pixels + pixels / 2))
+                if let glyph = renderClearGlyph(base, side: glyphSide, reduce: reduce) {
                     ctx.saveGState()
                     ctx.addPath(iconPlatePath(iconPlateRect))
                     ctx.clip()
-                    ctx.setShadow(offset: CGSize(width: 0, height: -2.2), blur: 6.5, color: NSColor(white: 0, alpha: 0.34).cgColor)
+                    ctx.setShadow(offset: CGSize(width: 0, height: -1.8), blur: 6.5, color: NSColor(white: 0, alpha: 0.25).cgColor)
                     ctx.draw(glyph, in: canvas)
                     ctx.restoreGState()
                 }
@@ -231,12 +247,12 @@ final class IconRenderer {
         ctx.restoreGState()
 
         ctx.saveGState(); ctx.addPath(path); ctx.clip(); ctx.addPath(path)
-        ctx.setLineWidth(reduce ? 2.4 : 2.8); ctx.replacePathWithStrokedPath(); ctx.clip()
+        ctx.setLineWidth(reduce ? 2.4 : 2.5); ctx.replacePathWithStrokedPath(); ctx.clip()
         let rim = [
-            NSColor(white: 1, alpha: reduce ? 0.34 : 0.78).cgColor,
-            NSColor(white: 1, alpha: reduce ? 0.16 : 0.24).cgColor,
-            NSColor(white: 1, alpha: reduce ? 0.10 : 0.14).cgColor,
-            NSColor(white: 1, alpha: reduce ? 0.24 : 0.54).cgColor
+            NSColor(white: 1, alpha: reduce ? 0.34 : 0.60).cgColor,
+            NSColor(white: 1, alpha: reduce ? 0.16 : 0.20).cgColor,
+            NSColor(white: 1, alpha: reduce ? 0.10 : 0.12).cgColor,
+            NSColor(white: 1, alpha: reduce ? 0.24 : 0.43).cgColor
         ] as CFArray
         if let g = CGGradient(colorsSpace: Self.sRGB, colors: rim, locations: [0, 0.32, 0.68, 1]) {
             ctx.drawLinearGradient(g, start: CGPoint(x: r.minX, y: r.maxY), end: CGPoint(x: r.maxX, y: r.minY), options: [])
@@ -311,7 +327,7 @@ final class IconRenderer {
                 luma[i] = l
                 let f: Float = fullBleed
                     ? smooth((max(abs(l - simd_dot(bg, lumaW)), simd_length(orig - bg) * 0.78) - 0.085) / 0.19) * (Float(inner[i]) / 255) * alpha[i]
-                    : smooth((alpha[i] - 0.34) / 0.48) * (Float(outer[i]) / 255)
+                    : alpha[i] * smooth(alpha[i] / 0.42) * (Float(outer[i]) / 255)
                 fg[i] = f
                 if f > 0.65 { strong.append(l) }
             }
@@ -323,23 +339,57 @@ final class IconRenderer {
 
         for y in 0..<side {
             let sheen = 1.0 - (Float(y) / Float(max(1, side - 1))) * 0.12
-            let yP = max(0, y - 1), yN = min(side - 1, y + 1)
             for x in 0..<side {
                 let i = y * side + x, o = i * 4, f = fg[i]
                 guard f > 0.002 else { bytes[o] = 0; bytes[o + 1] = 0; bytes[o + 2] = 0; bytes[o + 3] = 0; continue }
-                let gx = fg[y * side + min(side - 1, x + 1)] - fg[y * side + max(0, x - 1)]
-                let gy = fg[yN * side + x] - fg[yP * side + x]
-                let bevel = (gx + gy) * 0.707
-                let norm = multi ? min(1, max(0, (luma[i] - lo) / range)) : 1
-                let gray = min(1, max(0.32, (multi ? (0.56 + 0.43 * norm) : 0.94) * sheen + bevel * 0.24))
-                let a = min(1, (reduce ? f : f * (multi ? (0.74 + 0.22 * norm) : 0.92)) + max(0, bevel) * 0.14 * f) * 255
+                let tone = multi ? glyphTone(at: i, side: side, coverage: fg, luma: luma) : hi
+                let norm = multi ? min(1, max(0, (tone - lo) / range)) : 1
+                let gray = (multi ? (0.56 + 0.43 * norm) : 0.94) * sheen
+                let a = (reduce ? f : f * (multi ? (0.74 + 0.22 * norm) : 0.92)) * 255
                 bytes[o] = UInt8(max(0, min(255, (gray * a).rounded())))
                 bytes[o + 1] = UInt8(max(0, min(255, (gray * 0.996 * a).rounded())))
                 bytes[o + 2] = UInt8(max(0, min(255, (gray * 0.988 * a).rounded())))
                 bytes[o + 3] = UInt8(max(0, min(255, a.rounded())))
             }
         }
-        return ctx.makeImage()
+        return antialiasedGlyph(in: ctx, side: side) ?? ctx.makeImage()
+    }
+
+    // At a silhouette, use the tone just inside the artwork to suppress bright source fringes.
+    private func glyphTone(at index: Int, side: Int, coverage: [Float], luma: [Float]) -> Float {
+        let x = index % side, y = index / side
+        guard x >= 3, x < side - 3, y >= 3, y < side - 3 else { return luma[index] }
+
+        func interiorCoverage(at i: Int) -> Float {
+            min(coverage[i], coverage[i - 1], coverage[i + 1], coverage[i - side], coverage[i + side])
+        }
+
+        let localCoverage = interiorCoverage(at: index)
+        guard localCoverage < 0.95 else { return luma[index] }
+
+        var totalTone: Float = 0, totalWeight: Float = 0
+        for dy in [-2, 0, 2] {
+            for dx in [-2, 0, 2] {
+                let nearby = index + dy * side + dx
+                let weight = max(0, interiorCoverage(at: nearby) - localCoverage)
+                totalTone += luma[nearby] * weight
+                totalWeight += weight
+            }
+        }
+        guard totalWeight > 0 else { return luma[index] }
+        let interiorTone = totalTone / totalWeight
+        return luma[index] - max(0, luma[index] - interiorTone) * (1 - localCoverage)
+    }
+
+    // Filter the premultiplied glyph without softening the glass plate.
+    private func antialiasedGlyph(in glyph: CGContext, side: Int) -> CGImage? {
+        guard let filtered = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                       space: Self.sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        var input = vImage_Buffer(data: glyph.data, height: vImagePixelCount(side), width: vImagePixelCount(side), rowBytes: glyph.bytesPerRow)
+        var output = vImage_Buffer(data: filtered.data, height: vImagePixelCount(side), width: vImagePixelCount(side), rowBytes: filtered.bytesPerRow)
+        let kernel: [Int16] = [1, 2, 1, 2, 8, 2, 1, 2, 1]
+        let result = vImageConvolve_ARGB8888(&input, &output, nil, 0, 0, kernel, 3, 3, 20, nil, vImage_Flags(kvImageEdgeExtend))
+        return result == kvImageNoError ? filtered.makeImage() : nil
     }
 
     private func smooth(_ v: Float) -> Float { let t = min(1, max(0, v)); return t * t * (3 - 2 * t) }
