@@ -2,3 +2,5 @@
 /.build/
 /.launcher-build.*/
 /Launcher.app/
+/*.dmg
+/*.zip
