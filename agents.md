@@ -7,7 +7,7 @@
 
 ## Architecture & Directory Structure
 ```text
-Sources/Launcher/
+Sources/
 ├── App/
 │   ├── main.swift
 │   └── AppDelegate.swift
@@ -17,18 +17,17 @@ Sources/Launcher/
 │   └── Search/FuzzySearch.swift
 ├── Services/
 │   ├── Input/        (HotKeyManager, TrackpadPinchMonitor, TrackpadPinchRecognizer)
-│   ├── Rendering/    (IconRenderer, DockIconArtwork)
-│   └── System/       (BadgeMonitor)
+│   ├── Rendering/    (IconRenderer, DockIconArtwork, LauncherBackdropView)
+│   └── System/       (BadgeMonitor, ProtectedFolders)
 └── Features/
     ├── Launchpad/
     │   ├── LauncherWindow.swift
     │   ├── LauncherViewController.swift
     │   ├── Grid/     (AppTileView, GridPageView, DraggedIconView, PageMotion)
-    │   ├── Controls/ (SearchBarView, PageControlView)
+    │   ├── Controls/ (SearchBarView, PageControlView, IconStyleControlView)
     │   └── Overlays/ (FolderOverlayView, EditPagesOverlayView)
     └── Settings/
         ├── SettingsWindowController.swift
-        ├── SettingsBentoSections.swift
         ├── SettingsComponents.swift
         └── LaunchpadLivePreviewView.swift
 ```
@@ -40,4 +39,4 @@ Sources/Launcher/
 
 ## Build & Verification
 - 使用 `bash build.sh` 进行 Release 编译、零 SwiftUI 校验与 ad-hoc 签名打包，产物输出至根目录 `Launcher.app`。
-- 修改 `Sources/Launcher` 目录结构时，需同步确认 `build.sh` 中的图标生成源文件路径。
+- 修改 `Sources/` 目录结构时，需同步确认 `build.sh` 中的图标生成源文件路径。

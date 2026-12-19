@@ -12,7 +12,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Launcher",
-            path: "Sources/Launcher",
+            path: "Sources",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("QuartzCore"),

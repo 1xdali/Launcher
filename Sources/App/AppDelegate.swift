@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         HotKeyManager.shared.onGlobalPinch = { [weak self] in self?.showLauncher() }
         applyPreferences()
         showLauncher()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in self?.prewarmSettingsIfNeeded() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -81,11 +82,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         launcherWindow.presentAnimated()
     }
 
-    func hideLauncher() {
+    func hideLauncher(immediately: Bool = false) {
         guard isLauncherVisible else { return }
         isLauncherVisible = false
         inactiveCloseTimer?.invalidate()
-        launcherWindow.dismissAnimated()
+        if immediately { launcherWindow.dismissImmediately() } else { launcherWindow.dismissAnimated() }
         viewController.prepareForHide()
         idlePurgeTimer?.invalidate()
         idlePurgeTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: false) { [weak self] _ in
@@ -95,10 +96,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        if let win = notification.object as? NSWindow, win === settingsController?.window {
-            settingsController = nil
-            if !isLauncherVisible { IconRenderer.shared.purgeTransientCaches() }
+        if let win = notification.object as? NSWindow, win === settingsController?.window, !isLauncherVisible {
+            IconRenderer.shared.purgeTransientCaches()
         }
+    }
+
+    private func prewarmSettingsIfNeeded() {
+        guard settingsController == nil else { return }
+        let sc = SettingsWindowController()
+        sc.window?.delegate = self
+        sc.syncFromStore()
+        settingsController = sc
     }
 
     private func applyPreferences() {
@@ -185,16 +193,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc func openSettings() {
-        hideLauncher()
+        hideLauncher(immediately: true)
         if settingsController == nil {
             let sc = SettingsWindowController()
             sc.window?.delegate = self
             settingsController = sc
         }
-        settingsController?.syncFromStore()
         NSApp.activate(ignoringOtherApps: true)
         settingsController?.showWindow(nil)
         settingsController?.window?.makeKeyAndOrderFront(nil)
+        settingsController?.syncFromStore(deferPreview: true)
     }
 
     private func setupMainMenu() {

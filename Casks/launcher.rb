@@ -1,6 +1,6 @@
 cask "launcher" do
-  version "1.0.1"
-  sha256 "d75a4508c383cc4c16530ec9201ca29bab066f283104d83b5e69065cba65181f"
+  version "1.0.2"
+  sha256 "d1033166e69d78c8de353fed77d7902d4741b42bafe07fe85bc0836091f11929"
 
   url "https://github.com/1xdali/Launcher/releases/download/v#{version}/Launcher-#{version}.zip"
   name "Launcher"

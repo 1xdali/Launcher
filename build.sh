@@ -21,7 +21,7 @@ SDK_PATH="$(xcrun --show-sdk-path)"
 SWIFT_FILES=()
 while IFS= read -r f; do
   SWIFT_FILES+=("$f")
-done < <(find Sources/Launcher -name '*.swift' | sort)
+done < <(find Sources -name '*.swift' | sort)
 
 ARCHITECTURES=("$(uname -m)")
 if [[ "${1:-}" == "--universal" ]]; then
@@ -85,7 +85,7 @@ struct GenerateLauncherIcon {
 SWIFT
 
 swiftc -sdk "$SDK_PATH" -framework AppKit -framework CoreGraphics -framework ImageIO -framework UniformTypeIdentifiers \
-  Sources/Launcher/Core/Models/LauncherModels.swift Sources/Launcher/Services/Rendering/DockIconArtwork.swift "$ICON_GEN_SRC" \
+  Sources/Core/Models/LauncherModels.swift Sources/Services/Rendering/DockIconArtwork.swift "$ICON_GEN_SRC" \
   -o "$ICON_GEN_BIN"
 "$ICON_GEN_BIN" "$ICON_SET"
 if ! iconutil -c icns "$ICON_SET" -o "$APP_BUNDLE/Contents/Resources/AppIcon.icns" 2>/dev/null; then
@@ -120,9 +120,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.1</string>
+    <string>1.0.2</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>NSHighResolutionCapable</key>

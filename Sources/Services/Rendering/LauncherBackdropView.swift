@@ -67,19 +67,35 @@ final class LauncherBackdropView: NSView {
         return ProtectedFolders.contains(url) ? Self.systemWallpaper : url
     }
 
+    private static var cachedSequoiaProvider: Bool?
+    private static var cachedSequoiaCheckTime: CFTimeInterval = 0
+
     private func sharedSequoiaStill() -> URL? {
-        // macOS reports the system placeholder for the shared Sequoia dynamic wallpaper.
-        let library = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library")
-        let index = library.appendingPathComponent("Application Support/com.apple.wallpaper/Store/Index.plist")
-        guard let data = try? Data(contentsOf: index),
-              let store = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any],
-              (store["Displays"] as? [String: Any])?.isEmpty == true,
-              (store["Spaces"] as? [String: Any])?.isEmpty == true,
-              let shared = store["AllSpacesAndDisplays"] as? [String: Any],
-              let desktop = shared["Desktop"] as? [String: Any],
-              let content = desktop["Content"] as? [String: Any],
-              let choices = content["Choices"] as? [[String: Any]], choices.count == 1,
-              choices.first?["Provider"] as? String == "com.apple.wallpaper.choice.sequoia" else { return nil }
+        // Cache Index.plist parse so opening Settings never blocks main thread on disk I/O.
+        let now = CFAbsoluteTimeGetCurrent()
+        let isSequoia: Bool
+        if let cached = Self.cachedSequoiaProvider, now - Self.cachedSequoiaCheckTime < 15 {
+            isSequoia = cached
+        } else {
+            let library = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library")
+            let index = library.appendingPathComponent("Application Support/com.apple.wallpaper/Store/Index.plist")
+            let matched: Bool = {
+                guard let data = try? Data(contentsOf: index),
+                      let store = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any],
+                      (store["Displays"] as? [String: Any])?.isEmpty == true,
+                      (store["Spaces"] as? [String: Any])?.isEmpty == true,
+                      let shared = store["AllSpacesAndDisplays"] as? [String: Any],
+                      let desktop = shared["Desktop"] as? [String: Any],
+                      let content = desktop["Content"] as? [String: Any],
+                      let choices = content["Choices"] as? [[String: Any]], choices.count == 1,
+                      choices.first?["Provider"] as? String == "com.apple.wallpaper.choice.sequoia" else { return false }
+                return true
+            }()
+            Self.cachedSequoiaProvider = matched
+            Self.cachedSequoiaCheckTime = now
+            isSequoia = matched
+        }
+        guard isSequoia else { return nil }
 
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let filename = dark ? "thumbnail dark.heic" : "thumbnail light.heic"

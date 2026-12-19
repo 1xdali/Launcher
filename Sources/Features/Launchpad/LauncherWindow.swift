@@ -71,6 +71,17 @@ final class LauncherWindow: NSPanel {
 
     func dismissAnimated() { ignoresMouseEvents = true; animatePresentation(showing: false) }
 
+    func dismissImmediately() {
+        transitionID += 1
+        ignoresMouseEvents = true
+        contentView?.layer?.removeAnimation(forKey: "visibility")
+        containerView.layer?.removeAnimation(forKey: "visibility")
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        contentView?.layer?.opacity = 0
+        CATransaction.commit()
+        orderOut(nil)
+    }
+
     private func animatePresentation(showing: Bool) {
         transitionID += 1
         let id = transitionID
