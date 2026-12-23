@@ -5,8 +5,8 @@
 <h1>Launcher</h1>
 
 <p>
-  <strong>A native, silky-smooth Launchpad replacement for macOS</strong><br/>
-  Pure AppKit · 120fps ProMotion · Liquid Glass Icons · Classic Apple Settings · 100% Local
+  <strong>A native app launcher for macOS</strong><br/>
+  Pure AppKit · Liquid Glass Icons · Classic Apple Settings · 100% Local
 </p>
 
 <p>
@@ -18,14 +18,16 @@
 </p>
 
 <p>
-  <a href="../../releases/latest"><strong>⬇ Download Latest Release (.dmg / .zip)</strong></a> ·
-  <a href="#installation">Homebrew Install</a> ·
-  <a href="#features">Features</a>
+  <a href="https://github.com/1xdali/Launcher/releases/download/v1.0.4/Launcher-1.0.4.dmg"><strong>↓ Download for Mac (.dmg)</strong></a> ·
+  <a href="https://github.com/1xdali/Launcher/releases">All releases</a>
 </p>
 
 <br/>
 
 <img src="assets/launchpad-home.png" width="820" alt="Launcher Full-Screen Launchpad Grid" />
+
+<img src="assets/clear-icons.png" width="400" alt="Clear icon rendering on a colored background" />
+<img src="assets/settings-vintage.png" width="400" alt="Retro settings window with live preview" />
 
 </div>
 
@@ -35,13 +37,9 @@
 
 ### Direct Download (Recommended)
 
-1. Download the latest `.dmg` (or `.zip`) from [**Releases**](../../releases/latest).
-2. Open the disk image and drag **Launcher.app** into your **Applications** folder.
-3. Because the app is not notarized with a paid Apple Developer certificate, macOS Gatekeeper may show a warning on first launch. Run this one-liner in Terminal to clear the quarantine flag, then open **Launcher**:
-
-```bash
-xattr -cr /Applications/Launcher.app
-```
+1. [Download the disk image](https://github.com/1xdali/Launcher/releases/download/v1.0.4/Launcher-1.0.4.dmg).
+2. Open it and drag **Launcher.app** into **Applications**.
+3. Open **Launcher** from Applications. This build uses ad-hoc signing. If macOS warns about an unidentified developer, see [Apple’s first-launch instructions](https://support.apple.com/en-us/102445).
 
 ### Homebrew Cask
 
@@ -67,16 +65,12 @@ brew uninstall --cask launcher
 - **Icon Styles**: Switch between **Default** and **Clear (Liquid Glass)** icon rendering, plus 3 built-in Launcher app icon styles (**Rocket**, **Grid**, **Stack**) with Light and Dark variants.
 - **Live System Icons**: Calendar displays the current weekday and date; Clock renders live sweeping hands in real time.
 
-### Silky 120fps Folder Morphing
-- **Hero-Morph Animations**: Opening and closing folders animate smoothly from the folder's exact grid tile position at native ProMotion frame rates with symmetric open/close pacing.
+### Folder animations
+- **Hero-Morph Animations**: Opening and closing folders animate smoothly from the folder's exact grid tile position with symmetric open/close pacing.
 - **Instant Dismissal & Focus Control**: Configure click-outside or focus-loss behavior, dimmed wallpaper backdrop, Dock visibility, notification badges, and running-app indicators.
 
 ### Classic Apple Skeuomorphic Settings
 A handcrafted iOS 1–6 inspired Preferences window with pinstripes, tactile toggles, classic Aqua window controls, and a real-time Launchpad preview.
-
-<div align="center">
-  <img src="assets/settings-vintage.png" width="820" alt="Launcher Classic Apple Skeuomorphic Settings" />
-</div>
 
 ### Fast Search & Flexible Triggers
 - **Instant Fuzzy Search**: Start typing immediately to filter apps by English name, Chinese name, or Pinyin initials, then press `Return` to launch.
@@ -99,7 +93,7 @@ A handcrafted iOS 1–6 inspired Preferences window with pinstripes, tactile tog
 
 ## Privacy & Performance
 
-- **Pure AppKit & QuartzCore**: Built with zero SwiftUI overhead for instant cold start, low memory footprint, and consistent 120fps animations.
+- **Pure AppKit & QuartzCore**: Built with zero SwiftUI overhead.
 - **100% Local & Offline**: No accounts, no analytics, no telemetry, and no network requests. All layout preferences stay on your Mac.
 - **Universal Binary Ready**: Supports macOS 13.0 (Ventura) and later on both Apple Silicon and Intel Macs.
 

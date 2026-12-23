@@ -5,8 +5,8 @@
 <h1>Launcher</h1>
 
 <p>
-  <strong>一款原生、丝滑的 macOS 启动台替代应用</strong><br/>
-  纯 AppKit · 120fps 高刷动画 · 透明液态玻璃图标 · 复古拟物设置页 · 100% 本地运行
+  <strong>原生 macOS 启动台</strong><br/>
+  纯 AppKit · 透明液态玻璃图标 · 复古拟物设置页 · 100% 本地运行
 </p>
 
 <p>
@@ -18,14 +18,16 @@
 </p>
 
 <p>
-  <a href="../../releases/latest"><strong>⬇ 直接下载最新版 (.dmg / .zip)</strong></a> ·
-  <a href="#安装">Homebrew 安装</a> ·
-  <a href="#核心功能">核心功能</a>
+  <a href="https://github.com/1xdali/Launcher/releases/download/v1.0.4/Launcher-1.0.4.dmg"><strong>↓ 下载 Mac 安装包（.dmg）</strong></a> ·
+  <a href="https://github.com/1xdali/Launcher/releases">所有版本</a>
 </p>
 
 <br/>
 
 <img src="assets/launchpad-home.png" width="820" alt="Launcher 全屏启动台界面" />
+
+<img src="assets/clear-icons.png" width="400" alt="彩色背景上的透明图标渲染近照" />
+<img src="assets/settings-vintage.png" width="400" alt="带实时预览的复古设置窗口" />
 
 </div>
 
@@ -35,13 +37,9 @@
 
 ### 直接下载（推荐）
 
-1. 前往 [**Releases**](../../releases/latest) 页面下载最新的 `.dmg`（或 `.zip`）安装包。
-2. 打开磁盘镜像，将 **Launcher.app** 拖入 **应用程序（Applications）** 文件夹。
-3. 由于应用未购买 Apple 开发者证书公证，首次打开时系统可能会拦截提示「已损坏」或「无法验证开发者」。在终端执行以下一行命令解除隔离属性后即可正常打开：
-
-```bash
-xattr -cr /Applications/Launcher.app
-```
+1. [下载磁盘镜像](https://github.com/1xdali/Launcher/releases/download/v1.0.4/Launcher-1.0.4.dmg)。
+2. 打开镜像，把 **Launcher.app** 拖进「应用程序」。
+3. 在「应用程序」中打开 Launcher。发行包采用 ad-hoc 签名。若 macOS 提示无法验证开发者，请参阅 [Apple 的首次打开说明](https://support.apple.com/zh-cn/102445)。
 
 ### Homebrew Cask
 
@@ -67,16 +65,12 @@ brew uninstall --cask launcher
 - **图标样式**：支持 **默认** 与 **透明（液态玻璃）** 两种图标风格，并提供 **火箭**、**网格**、**层叠** 3 款应用图标及深/浅色切换。
 - **动态系统图标**：日历图标实时显示当前星期与日期，时钟图标实时走针。
 
-### 120fps 丝滑文件夹展开动画
-- **Hero-Morph 缩放**：点击文件夹从网格图标原位丝滑展开与收起，展开与收回速度对称一致，原生适配 ProMotion 高刷新率。
+### 文件夹动画
+- **Hero-Morph 缩放**：点击文件夹从网格图标原位丝滑展开与收起，展开与收回速度对称一致。
 - **细节显示开关**：支持调暗背景、自定义壁纸/实时桌面壁纸、隐藏应用名称、显示程序坞、通知角标与运行指示点。
 
 ### 复古苹果拟物风格设置页
 致敬经典 iOS 1–6 拟物化设计，配备条纹背景、质感滑块开关、老式 Aqua 窗口红黄绿按钮与顶部实时启动台预览。
-
-<div align="center">
-  <img src="assets/settings-vintage.png" width="820" alt="Launcher 复古苹果拟物设置页" />
-</div>
 
 ### 极速搜索与灵活触发
 - **即时模糊搜索**：打开启动台直接打字即可搜索应用，支持英文、中文与拼音首字母匹配，按 `回车` 立即启动。
